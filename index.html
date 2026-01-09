@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>和 AI 做朋友：開啟 AI 任意門</title>
+    <style>
+        :root {
+            --primary: #4A90E2;
+            --secondary: #50E3C2;
+            --accent: #FF6B6B;
+            --bg: #F5F7FA;
+            --text: #2C3E50;
+            --card-bg: #FFFFFF;
+            --radius: 12px;
+            --shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        * { box-sizing: border-box; font-family: 'Noto Sans TC', 'Microsoft JhengHei', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { margin: 0; padding: 0; background: var(--bg); color: var(--text); overflow-x: hidden; }
+
+        /* 通用元件 */
+        .container { max-width: 800px; margin: 0 auto; padding: 20px; min-height: 100vh; display: flex; flex-direction: column; }
+        .btn {
+            background: var(--primary); color: white; border: none; padding: 12px 24px;
+            border-radius: var(--radius); font-size: 1rem; cursor: pointer; transition: 0.2s;
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+            font-weight: bold; box-shadow: var(--shadow);
+        }
+        .btn:active { transform: scale(0.98); }
+        .btn.secondary { background: var(--secondary); color: #005f5f; }
+        .btn.accent { background: var(--accent); }
+        .btn:disabled { background: #ccc; cursor: not-allowed; opacity: 0.7; }
+        .btn.large { font-size: 1.2rem; padding: 16px 32px; width: 100%; }
+
+        .input-group { margin-bottom: 15px; }
+        .input-group label { display: block; margin-bottom: 5px; font-weight: bold; }
+        .input-group input, .input-group select { width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: var(--radius); font-size: 1rem; }
+        
+        .card { background: var(--card-bg); padding: 20px; border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 20px; }
+        .hidden { display: none !important; }
+        .fade-in { animation: fadeIn 0.5s ease; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* 標題與導航 */
+        header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 20px; border-bottom: 2px solid #eee; margin-bottom: 20px; }
+        .score-board { font-size: 1.2rem; font-weight: bold; color: var(--accent); }
+        .badge-icon { font-size: 1.5rem; margin-right: 5px; }
+
+        /* 登入頁 */
+        #login-view { text-align: center; padding-top: 50px; }
+        #login-view h1 { color: var(--primary); margin-bottom: 30px; }
+        
+        /* 地圖選關頁 */
+        .map-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 15px; padding: 20px 0; }
+        .level-node {
+            background: white; aspect-ratio: 1; border-radius: 50%; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; border: 4px solid #ddd; cursor: pointer;
+            transition: 0.3s; position: relative;
+        }
+        .level-node.locked { filter: grayscale(1); cursor: not-allowed; opacity: 0.6; }
+        .level-node.unlocked { border-color: var(--primary); }
+        .level-node.completed { border-color: var(--secondary); background: #e0fffa; }
+        .level-num { font-size: 1.5rem; font-weight: 900; }
+        .level-title { font-size: 0.8rem; text-align: center; margin-top: 5px; }
+
+        /* 互動區通用 */
+        .interaction-area { min-height: 300px; background: #fff; border: 2px dashed #ddd; border-radius: var(--radius); padding: 15px; margin: 15px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; }
+        .feedback-box { margin-top: 15px; padding: 15px; background: #eef2f7; border-left: 5px solid var(--primary); border-radius: 4px; text-align: center; }
+        .feedback-box.correct { border-left-color: var(--secondary); background: #e6fffa; }
+        .feedback-box.wrong { border-left-color: var(--accent); background: #ffe6e6; }
+
+        /* 關卡特定樣式 */
+        /* L0: Cards */
+        .card-container { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+        .item-card { padding: 10px 15px; background: white; border: 1px solid #ccc; border-radius: 20px; cursor: pointer; user-select: none; }
+        .item-card.selected { background: var(--primary); color: white; border-color: var(--primary); }
+        .drop-zones { display: flex; gap: 10px; width: 100%; margin-top: 20px; }
+        .zone { flex: 1; min-height: 100px; border: 2px solid #ddd; border-radius: 10px; text-align: center; padding: 10px; font-weight: bold; font-size: 0.9rem; }
+        .zone.active { border-color: var(--primary); background: #f0f8ff; }
+
+        /* L1: Definition */
+        .word-bank { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-bottom: 20px; }
+        .word-slot { min-width: 80px; min-height: 40px; border-bottom: 2px solid var(--primary); display: inline-flex; align-items: center; justify-content: center; margin: 0 5px; color: var(--primary); font-weight: bold; }
+        
+        /* L4: Timeline */
+        .timeline { display: flex; flex-direction: column; width: 100%; gap: 10px; }
+        .timeline-event { padding: 10px; background: #f0f0f0; border-radius: 8px; cursor: pointer; text-align: left; }
+        .timeline-event:hover { background: #e0e0e0; }
+        
+        /* Canvas */
+        canvas { border: 1px solid #ddd; border-radius: 8px; max-width: 100%; background: #fff; touch-action: none; }
+
+        /* 老師模式 */
+        #teacher-dashboard { border-top: 5px solid var(--accent); }
+        .data-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.8rem; }
+        .data-table th, .data-table td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        .data-table th { background: #f0f0f0; }
+
+        /* 響應式微調 */
+        @media (max-width: 600px) {
+            .drop-zones { flex-direction: column; }
+            .map-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+    </style>
+</head>
+<body>
+
+<!-- 登入畫面 -->
+<div id="login-view" class="container fade-in">
+    <h1>🚪 開啟 AI 任意門</h1>
+    <div class="card">
+        <p>歡迎來到 AI 探索之旅！不需要複雜的註冊，直接開始吧。</p>
+        <div class="input-group">
+            <label>給自己取個代號 (選填)</label>
+            <input type="text" id="login-nick" placeholder="例如：AI 探險家">
+        </div>
+        <button class="btn large" onclick="app.login()">🚀 開始冒險</button>
+    </div>
+    <div style="margin-top: 50px;">
+        <button class="btn secondary" onclick="app.toggleTeacherMode()" style="font-size: 0.8rem; opacity: 0.5;">👩‍🏫 老師專用通道</button>
+    </div>
+</div>
+
+<!-- 關卡地圖 -->
+<div id="map-view" class="container hidden fade-in">
+    <header>
+        <div>
+            <span id="user-display" style="font-weight:bold;">同學</span>
+            <span id="badge-display" style="margin-left:10px;"></span>
+        </div>
+        <div class="score-board">🏆 <span id="total-score">0</span></div>
+    </header>
+    
+    <div class="card" style="text-align: center; background: linear-gradient(135deg, #4A90E2 0%, #50E3C2 100%); color: white;">
+        <h2>🗺️ AI 探索地圖</h2>
+        <p>點選關卡開始挑戰，收集徽章！</p>
+    </div>
+
+    <div class="map-grid" id="level-grid">
+        <!-- JS 動態生成關卡節點 -->
+    </div>
+    
+    <button class="btn accent" onclick="app.showSummary()" id="final-btn" class="hidden" style="margin-top: 20px;">📜 查看學習成果</button>
+</div>
+
+<!-- 遊戲關卡介面 -->
+<div id="level-view" class="container hidden fade-in">
+    <header>
+        <button class="btn secondary" onclick="app.showMap()">↩ 放棄回地圖</button>
+        <h3 id="lvl-title" style="margin:0;">關卡標題</h3>
+    </header>
+
+    <div class="card">
+        <p id="lvl-desc">關卡說明文字...</p>
+        
+        <!-- 互動區域 -->
+        <div id="game-area" class="interaction-area">
+            <!-- JS 動態插入互動內容 -->
+        </div>
+
+        <!-- 訊息回饋 (移除反思區，直接給過關按鈕) -->
+        <div id="feedback" class="feedback-box hidden"></div>
+    </div>
+</div>
+
+<!-- 總結與證書 -->
+<div id="summary-view" class="container hidden fade-in">
+    <h1>🎉 冒險完成！</h1>
+    <div class="card" id="certificate">
+        <h2 style="color: var(--primary); text-align: center;">AI 探索結業報告</h2>
+        <p><strong>探險家：</strong> <span id="cert-name"></span></p>
+        <p><strong>總分：</strong> <span id="cert-score"></span></p>
+        <p><strong>獲得徽章：</strong> <div id="cert-badges" style="font-size: 2rem;"></div></p>
+        <hr>
+        <p>💪 <strong>最強項：</strong> <span id="cert-best"></span></p>
+        <p>🌱 <strong>再接再厲：</strong> <span id="cert-weak"></span></p>
+        <p class="teacher-comment" id="cert-comment" style="font-style: italic; color: #555; background: #f9f9f9; padding: 10px; border-radius: 8px;"></p>
+    </div>
+    <button class="btn" onclick="app.showMap()">回地圖</button>
+</div>
+
+<!-- 老師模式 -->
+<div id="teacher-view" class="container hidden fade-in" style="background: #fff;">
+    <header>
+        <h2>👩‍🏫 老師控制台</h2>
+        <button class="btn secondary" onclick="app.showLogin()">登出</button>
+    </header>
+    
+    <div class="input-group">
+        <label>GAS Web App URL (用於雲端儲存)</label>
+        <input type="text" id="gas-url" placeholder="貼上 Google Apps Script 網址...">
+    </div>
+    
+    <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+        <button class="btn" onclick="app.teacher.exportJSON()">下載 JSON</button>
+        <button class="btn accent" onclick="app.teacher.syncCloud()">☁️ 回傳給老師</button>
+        <button class="btn secondary" onclick="app.teacher.clearData()">⚠️ 清除本機資料</button>
+    </div>
+
+    <h3>本機紀錄預覽</h3>
+    <div style="overflow-x: auto;">
+        <table class="data-table">
+            <thead>
+                <tr><th>姓名</th><th>進度</th><th>分數</th></tr>
+            </thead>
+            <tbody id="teacher-table-body">
+                <!-- Data goes here -->
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+/**
+ * 遊戲設定與資料庫
+ */
+const CONFIG = {
+    badges: ["🔍", "🧩", "👂", "🤖", "📈", "⚖️"],
+    levels: [
+        {
+            id: 0, title: "AI 在生活裡", badge: "🔍", type: "sort",
+            desc: "這裡有 12 張生活情境卡，請你判斷哪些運用了 AI 技術？點選卡片後，再點選下方分類。",
+            items: [
+                {t:"語音助理 (Siri)", cat:"ai", reason:"用了語音辨識與自然語言處理"},
+                {t:"YouTube 影片推薦", cat:"ai", reason:"透過演算法分析你的喜好"},
+                {t:"解鎖手機人臉辨識", cat:"ai", reason:"分析臉部特徵點"},
+                {t:"Excel 加總公式", cat:"not", reason:"這是固定的規則運算，不會學習"},
+                {t:"自動門感應", cat:"not", reason:"只是紅外線感測，沒有決策模型"},
+                {t:"計算機", cat:"not", reason:"固定的邏輯電路"},
+                {t:"ChatGPT", cat:"ai", reason:"大型語言模型生成文字"},
+                {t:"車牌辨識停車場", cat:"ai", reason:"影像辨識技術讀取數字"},
+                {t:"垃圾郵件過濾", cat:"ai", reason:"學習判斷垃圾信的特徵"},
+                {t:"機械手錶", cat:"not", reason:"純粹的物理機械結構"},
+                {t:"植物辨識 App", cat:"ai", reason:"影像分類模型"},
+                {t:"遙控器", cat:"not", reason:"發送紅外線訊號，無智慧決策"}
+            ]
+        },
+        {
+            id: 1, title: "什麼是 AI？", badge: "🧩", type: "order",
+            desc: "AI 不是魔法。請嘗試組合出最接近現代 AI 運作邏輯的定義公式。",
+            options: ["魔法能量", "大量資料", "人類靈魂", "演算法/模型", "隨機運氣", "預測/決策"],
+            answer: ["大量資料", "演算法/模型", "預測/決策"]
+        },
+        {
+            id: 2, title: "AI 的感官", badge: "👂", type: "match",
+            desc: "AI 需要透過感測器與模型來「看」與「聽」。請將應用與技術配對。",
+            pairs: [
+                {q: "看到車牌號碼", a: "電腦視覺 (CV)"},
+                {q: "聽懂你說「設鬧鐘」", a: "語音辨識 (ASR)"},
+                {q: "讀懂文章大意", a: "自然語言處理 (NLP)"},
+                {q: "猜你喜歡這雙鞋", a: "推薦系統"}
+            ]
+        },
+        {
+            id: 3, title: "圖靈測試與聊天", badge: "🤖", type: "quiz",
+            desc: "分辨真假人！以下對話哪一個更像是在跟「只是模仿人類語氣但不懂意思」的舊式機器人聊天？",
+            questions: [
+                {
+                    q: "Q: 你喜歡吃蘋果嗎？\nA: 蘋果是薔薇科蘋果亞科蘋果屬植物的果實。",
+                    opt: ["像人", "像機器"], ans: "像機器", reason: "答非所問，直接照搬字典定義，沒有情感交流。"
+                },
+                {
+                    q: "Q: 今天好難過喔。\nA: 拍拍，發生什麼事了？要跟我說說嗎？",
+                    opt: ["像人", "像機器"], ans: "像人", reason: "展現了同理心與連續對話的能力（雖然現代 AI 也做得到，但更擬人）。"
+                }
+            ]
+        },
+        {
+            id: 4, title: "AI 發展史", badge: "📜", type: "timeline",
+            desc: "AI 經歷過幾次寒冬與熱潮。請依序點擊時間軸，並將事件排序。",
+            events: [
+                {y: "1950", t: "圖靈測試提出", d: "電腦能思考嗎？"},
+                {y: "1980s", t: "專家系統", d: "把人類規則寫進電腦"},
+                {y: "1997", t: "深藍擊敗棋王", d: "暴力運算的勝利"},
+                {y: "2012", t: "深度學習爆發", d: "ImageNet 比賽辨識率大增"},
+                {y: "2016", t: "AlphaGo", d: "強化學習戰勝圍棋"},
+                {y: "2022", t: "ChatGPT", d: "生成式 AI 走入大眾"}
+            ]
+        },
+        {
+            id: 5, title: "語音辨識的秘密", badge: "🔊", type: "input-sim",
+            desc: "為什麼 AI 聽得懂同音字？因為它會「猜」！試著輸入注音或拼音，看上下文如何改變機率。",
+            target: "金",
+            context_list: [
+                {ctx: "ㄐㄧㄣ", ops: ["金", "今", "津", "斤"], prob: [25, 25, 25, 25], hint: "只有一個音，很難猜！"},
+                {ctx: "ㄐㄧㄣ ㄊㄧㄢ", ops: ["今天", "金添", "津貼"], prob: [90, 5, 5], hint: "加上「天」，機率改變了！"},
+                {ctx: "ㄐㄧㄣ ㄕㄨˇ", ops: ["金屬", "親屬"], prob: [95, 5], hint: "若是配「屬」，一定是金屬。"}
+            ]
+        },
+        {
+            id: 6, title: "KNN：物以類聚", badge: "🤝", type: "canvas-knn",
+            desc: "「近朱者赤，近墨者黑」。點擊畫布新增一個點，看看它會被分類到哪一隊？(K=3)"
+        },
+        {
+            id: 7, title: "K-means：披薩店選址", badge: "🍕", type: "canvas-kmeans",
+            desc: "這是一個分群演算法。灰色點是住戶，我們想開 2 家披薩店（紅/藍點）。請點擊「下一回合」讓店面自動移動到客群中心。"
+        },
+        {
+            id: 8, title: "資料會說話", badge: "📈", type: "data-sim",
+            desc: "我們模擬三組政府開放資料。請選擇一組，並找出它的異常值或趨勢。",
+            datasets: [
+                {name: "YouBike 租借量", data: [120, 150, 800, 180, 100], hint: "看看 800 那個數字，發生什麼事？（可能是尖峰或活動）"},
+                {name: "空氣品質 (AQI)", data: [20, 25, 30, 150, 40], hint: "150 代表空氣很差，可能工廠偷排廢氣？"},
+                {name: "冰淇淋銷量", data: [50, 60, 200, 210, 55], hint: "中間那兩個高點可能是夏天！"}
+            ]
+        },
+        {
+            id: 9, title: "AI 倫理與限制", badge: "⚖️", type: "ethics",
+            desc: "AI 很強大，但不能隨便用。請對以下情境投票：OK 還是 不OK？",
+            scenarios: [
+                {q: "用 AI 寫作文直接交出去", a: "no", reason: "這是抄襲，而且你沒學到東西。"},
+                {q: "用 AI 幫忙檢查文法錯誤", a: "yes", reason: "這是很好的輔助學習方式。"},
+                {q: "把同學的照片上傳到陌生 AI 換臉網站", a: "no", reason: "嚴重侵犯隱私與肖像權！"},
+                {q: "警察用 AI 預測誰「看起來」像壞人", a: "no", reason: "這有偏見（Bias），可能會冤枉好人。"}
+            ]
+        }
+    ]
+};
+
+/**
+ * 應用程式核心邏輯
+ */
+const app = {
+    state: {
+        user: null,
+        progress: {}, // { levelId: { score: 100, completed: true } }
+        currentLevel: null
+    },
+
+    init: () => {
+        // 檢查登入
+        const savedUser = localStorage.getItem('ai_user');
+        const savedProgress = localStorage.getItem('ai_progress');
+        if (savedUser) {
+            app.state.user = JSON.parse(savedUser);
+            if (savedProgress) app.state.progress = JSON.parse(savedProgress);
+            app.showMap();
+        } else {
+            document.getElementById('login-view').classList.remove('hidden');
+        }
+    },
+
+    login: () => {
+        const inputNick = document.getElementById('login-nick').value.trim();
+        const name = inputNick || '探索者';
+
+        // 簡化登入資料，只留姓名
+        app.state.user = { name, cls: '', seat: '', loginTime: new Date().toISOString() };
+        localStorage.setItem('ai_user', JSON.stringify(app.state.user));
+        app.showMap();
+    },
+
+    showLogin: () => {
+        localStorage.removeItem('ai_user');
+        location.reload();
+    },
+
+    toggleTeacherMode: () => {
+        const p = prompt("請輸入老師通行碼 (預設: 1234):");
+        if (p === '1234') {
+            app.hideAll();
+            document.getElementById('teacher-view').classList.remove('hidden');
+            app.teacher.loadData();
+        }
+    },
+
+    hideAll: () => {
+        document.querySelectorAll('.container').forEach(el => el.classList.add('hidden'));
+    },
+
+    showMap: () => {
+        app.hideAll();
+        document.getElementById('map-view').classList.remove('hidden');
+        document.getElementById('user-display').textContent = `${app.state.user.name}`;
+        
+        // 計算總分與徽章
+        let totalScore = 0;
+        let badges = "";
+        CONFIG.levels.forEach(lvl => {
+            if (app.state.progress[lvl.id] && app.state.progress[lvl.id].completed) {
+                totalScore += app.state.progress[lvl.id].score;
+                badges += `<span class="badge-icon">${lvl.badge}</span>`;
+            }
+        });
+        document.getElementById('total-score').textContent = totalScore;
+        document.getElementById('badge-display').innerHTML = badges;
+
+        // 渲染地圖節點
+        const grid = document.getElementById('level-grid');
+        grid.innerHTML = '';
+        CONFIG.levels.forEach((lvl, index) => {
+            const p = app.state.progress[lvl.id];
+            const isCompleted = p && p.completed;
+            const isUnlocked = index === 0 || (app.state.progress[index-1] && app.state.progress[index-1].completed);
+            
+            const div = document.createElement('div');
+            div.className = `level-node ${isCompleted ? 'completed' : ''} ${isUnlocked ? 'unlocked' : 'locked'}`;
+            div.innerHTML = `<div class="level-num">${index}</div><div class="level-title">${lvl.title}</div>`;
+            div.onclick = () => { if(isUnlocked || isCompleted) app.startLevel(lvl.id); };
+            grid.appendChild(div);
+        });
+
+        // 顯示結業按鈕
+        if (Object.keys(app.state.progress).length >= CONFIG.levels.length) {
+            document.getElementById('final-btn').classList.remove('hidden');
+        } else {
+            document.getElementById('final-btn').classList.add('hidden');
+        }
+    },
+
+    startLevel: (id) => {
+        app.hideAll();
+        app.state.currentLevel = id;
+        const lvl = CONFIG.levels.find(l => l.id === id);
+        const view = document.getElementById('level-view');
+        view.classList.remove('hidden');
+        
+        document.getElementById('lvl-title').innerText = `${lvl.badge} 關卡 ${id}：${lvl.title}`;
+        document.getElementById('lvl-desc').innerText = lvl.desc;
+        document.getElementById('feedback').classList.add('hidden');
+        
+        // 渲染特定關卡內容
+        const gameArea = document.getElementById('game-area');
+        gameArea.innerHTML = ''; // Clear
+        levelRenderers[lvl.type](lvl, gameArea);
+    },
+
+    // 關卡內完成任務觸發 -> 顯示過關按鈕
+    levelComplete: (score) => {
+        const id = app.state.currentLevel;
+        // 暫存分數，等待使用者按下「完成」
+        app.state.tempScore = score;
+        
+        const fb = document.getElementById('feedback');
+        fb.innerHTML = `
+            <h3>🎉 太棒了！獲得 ${score} 分！</h3>
+            <button class="btn large" onclick="app.finishLevel()">✅ 完成並回到地圖</button>
+        `;
+        fb.className = "feedback-box correct";
+        fb.classList.remove('hidden');
+    },
+
+    // 真正儲存並跳轉
+    finishLevel: () => {
+        const id = app.state.currentLevel;
+        const score = app.state.tempScore || 0;
+
+        if (!app.state.progress[id]) app.state.progress[id] = {};
+        
+        app.state.progress[id].score = score;
+        app.state.progress[id].completed = true;
+        app.state.progress[id].timestamp = new Date().toISOString();
+        
+        // 保存
+        localStorage.setItem('ai_progress', JSON.stringify(app.state.progress));
+        app.showMap();
+    },
+
+    showSummary: () => {
+        app.hideAll();
+        document.getElementById('summary-view').classList.remove('hidden');
+        
+        let total = 0;
+        let badges = "";
+        let scores = [];
+        
+        CONFIG.levels.forEach(l => {
+            if(app.state.progress[l.id]) {
+                total += app.state.progress[l.id].score;
+                badges += l.badge;
+                scores.push({title: l.title, s: app.state.progress[l.id].score});
+            }
+        });
+
+        scores.sort((a,b) => b.s - a.s);
+
+        document.getElementById('cert-name').innerText = app.state.user.name;
+        document.getElementById('cert-score').innerText = total;
+        document.getElementById('cert-badges').innerText = badges;
+        document.getElementById('cert-best').innerText = scores[0] ? `${scores[0].title} (${scores[0].s}分)` : "無";
+        document.getElementById('cert-weak').innerText = scores[scores.length-1] ? scores[scores.length-1].title : "無";
+        
+        const comments = ["你真的很像未來的 AI 工程師！", "邏輯非常清晰，繼續保持好奇心！", "AI 是工具，你的創意才是關鍵！"];
+        document.getElementById('cert-comment').innerText = `老師的話：${comments[Math.floor(Math.random()*comments.length)]}`;
+    },
+
+    teacher: {
+        loadData: () => {
+            const tbody = document.getElementById('teacher-table-body');
+            tbody.innerHTML = '';
+            // Demo 顯示當前使用者
+            if (app.state.user) {
+                const tr = document.createElement('tr');
+                const pCount = Object.keys(app.state.progress).length;
+                let total = 0;
+                Object.values(app.state.progress).forEach(p => {
+                    total += p.score || 0;
+                });
+                
+                tr.innerHTML = `
+                    <td>${app.state.user.name}</td>
+                    <td>${pCount}/${CONFIG.levels.length}</td>
+                    <td>${total}</td>
+                `;
+                tbody.appendChild(tr);
+            }
+        },
+        exportJSON: () => {
+            const data = { user: app.state.user, progress: app.state.progress };
+            const blob = new Blob([JSON.stringify(data, null, 2)], {type : 'application/json'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `ai_record_${app.state.user.name}.json`;
+            a.click();
+        },
+        syncCloud: () => {
+            const url = document.getElementById('gas-url').value;
+            if(!url) return alert('請輸入 GAS URL');
+            
+            const payload = {
+                timestamp: new Date().toISOString(),
+                user: app.state.user,
+                progress: app.state.progress
+            };
+
+            fetch(url, {
+                method: 'POST',
+                mode: 'no-cors', // GAS simple post constraint
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            }).then(() => {
+                alert('已發送資料！（註：因為跨域限制，無法確認 Google 端是否成功，請檢查試算表）');
+            }).catch(e => alert('錯誤：' + e));
+        },
+        clearData: () => {
+            if(confirm('確定要清除所有資料嗎？這無法復原。')) {
+                localStorage.clear();
+                location.reload();
+            }
+        }
+    }
+};
+
+/**
+ * 關卡渲染器 (Level Renderers)
+ */
+const levelRenderers = {
+    // Level 0: Sorting
+    sort: (lvl, root) => {
+        let items = [...lvl.items]; // copy
+        items.sort(() => Math.random() - 0.5); // shuffle
+        
+        let html = `<div class="card-container">`;
+        items.forEach((item, idx) => {
+            html += `<div class="item-card" id="card-${idx}" onclick="selectCard(${idx})">${item.t}</div>`;
+        });
+        html += `</div>
+        <div class="drop-zones">
+            <div class="zone" onclick="sortItem('ai')">是 AI 🤖</div>
+            <div class="zone" onclick="sortItem('not')">不是 AI 🔧</div>
+        </div>`;
+        root.innerHTML = html;
+
+        let selectedIdx = -1;
+        let correctCount = 0;
+        let answered = new Set();
+
+        window.selectCard = (idx) => {
+            if(answered.has(idx)) return;
+            document.querySelectorAll('.item-card').forEach(el => el.classList.remove('selected'));
+            document.getElementById(`card-${idx}`).classList.add('selected');
+            selectedIdx = idx;
+        };
+
+        window.sortItem = (cat) => {
+            if (selectedIdx === -1) return;
+            const item = items[selectedIdx];
+            const el = document.getElementById(`card-${selectedIdx}`);
+            
+            if (item.cat === cat) {
+                el.style.visibility = 'hidden'; // Hide correctly sorted
+                answered.add(selectedIdx);
+                correctCount++;
+                if (correctCount === items.length) app.levelComplete(100);
+            } else {
+                alert(`不對喔！${item.t} - ${item.reason}`);
+                el.classList.remove('selected');
+                selectedIdx = -1;
+            }
+        };
+    },
+
+    // Level 1: Order/Assemble
+    order: (lvl, root) => {
+        root.innerHTML = `
+            <div id="target-slots" style="margin-bottom:20px; text-align:center;">
+                AI = <span class="word-slot" id="slot-0">?</span> + 
+                     <span class="word-slot" id="slot-1">?</span> ➝ 
+                     <span class="word-slot" id="slot-2">?</span>
+            </div>
+            <div class="word-bank" id="word-bank"></div>
+            <button class="btn" onclick="checkOrder()">檢查答案</button>
+        `;
+        
+        const bank = document.getElementById('word-bank');
+        lvl.options.forEach(opt => {
+            const btn = document.createElement('button');
+            btn.className = 'btn secondary';
+            btn.style.margin = '5px';
+            btn.innerText = opt;
+            btn.onclick = () => fillSlot(opt);
+            bank.appendChild(btn);
+        });
+
+        let currentSlot = 0;
+        let userAns = [null, null, null];
+
+        window.fillSlot = (word) => {
+            if(currentSlot > 2) {
+                // Reset
+                currentSlot = 0;
+                userAns = [null, null, null];
+                [0,1,2].forEach(i => document.getElementById(`slot-${i}`).innerText = '?');
+            }
+            document.getElementById(`slot-${currentSlot}`).innerText = word;
+            userAns[currentSlot] = word;
+            currentSlot++;
+        };
+
+        window.checkOrder = () => {
+            if (JSON.stringify(userAns) === JSON.stringify(lvl.answer)) {
+                app.levelComplete(100);
+            } else {
+                alert("順序或內容不太對喔！試試看：先有資料，才有模型，最後產生結果。");
+                currentSlot = 3; // Force reset next click
+            }
+        };
+    },
+
+    // Level 2: Matching
+    match: (lvl, root) => {
+        let leftSelected = null;
+        let matchedCount = 0;
+        
+        let html = `<div style="display:flex; justify-content:space-between; width:100%;">
+            <div id="col-q" style="width:45%"></div>
+            <div id="col-a" style="width:45%"></div>
+        </div>`;
+        root.innerHTML = html;
+
+        // Shuffle
+        let qArr = lvl.pairs.map((p, i) => ({...p, id: i}));
+        let aArr = [...qArr].sort(() => Math.random() - 0.5);
+
+        const render = () => {
+            document.getElementById('col-q').innerHTML = qArr.map(i => 
+                `<button class="btn secondary" style="width:100%; margin-bottom:10px; ${i.done ? 'visibility:hidden':''}" 
+                onclick="selL('${i.q}')" id="btn-${i.q}">${i.q}</button>`).join('');
+            
+            document.getElementById('col-a').innerHTML = aArr.map(i => 
+                `<button class="btn" style="width:100%; margin-bottom:10px; background:#ddd; color:#333; ${i.done ? 'visibility:hidden':''}" 
+                onclick="selR('${i.a}', ${i.id})">${i.a}</button>`).join('');
+        };
+        render();
+
+        window.selL = (txt) => {
+            leftSelected = qArr.find(x => x.q === txt);
+            document.querySelectorAll('#col-q .btn').forEach(b => b.classList.remove('accent'));
+            document.getElementById(`btn-${txt}`).classList.add('accent');
+        };
+
+        window.selR = (txt, id) => {
+            if(!leftSelected) return;
+            if(leftSelected.id === id) {
+                leftSelected.done = true;
+                qArr.find(x=>x.id===id).done = true; // Mark both
+                aArr.find(x=>x.id===id).done = true;
+                matchedCount++;
+                render();
+                if(matchedCount === lvl.pairs.length) app.levelComplete(100);
+            } else {
+                alert("這兩個好像配不起來喔！");
+            }
+            leftSelected = null;
+        };
+    },
+
+    // Level 3 & 9: Quiz / Ethics (Generic Choice)
+    quiz: (lvl, root) => renderQuiz(lvl, root),
+    ethics: (lvl, root) => renderQuiz(lvl, root),
+
+    // Level 4: Timeline
+    timeline: (lvl, root) => {
+        let html = `<div class="timeline">`;
+        lvl.events.forEach((ev, idx) => {
+            html += `<div class="timeline-event" onclick="alert('${ev.y}: ${ev.d}')">
+                <strong>${ev.y}</strong> ${ev.t} (點我看說明)
+            </div>`;
+        });
+        html += `</div><div style="margin-top:10px; font-size:0.9rem; color:#666;">請依序點擊所有事件來閱讀歷史。</div>`;
+        root.innerHTML = html;
+        
+        let clicks = 0;
+        document.querySelectorAll('.timeline-event').forEach(el => {
+            el.addEventListener('click', () => {
+                el.style.background = '#d4edda';
+                clicks++;
+                if(clicks >= lvl.events.length) app.levelComplete(100);
+            });
+        });
+    },
+
+    // Level 5: Input Sim (Speech Context)
+    'input-sim': (lvl, root) => {
+        root.innerHTML = `
+            <div style="text-align:center;">
+                <h3>目標字：${lvl.target}</h3>
+                <div id="sim-steps"></div>
+                <button class="btn" onclick="nextStep()" id="next-step-btn">下一步：給更多提示</button>
+            </div>
+        `;
+        
+        let step = 0;
+        window.nextStep = () => {
+            if(step >= lvl.context_list.length) {
+                app.levelComplete(100);
+                document.getElementById('next-step-btn').disabled = true;
+                return;
+            }
+            
+            const data = lvl.context_list[step];
+            const div = document.createElement('div');
+            div.style.margin = "10px 0";
+            div.style.padding = "10px";
+            div.style.border = "1px solid #ddd";
+            div.innerHTML = `
+                <div>輸入音：<strong>${data.ctx}</strong></div>
+                <div>AI 猜測：${data.ops.map((o,i) => `${o}(${data.prob[i]}%)`).join(', ')}</div>
+                <div style="color:var(--primary); font-size:0.9rem;">💡 ${data.hint}</div>
+            `;
+            document.getElementById('sim-steps').appendChild(div);
+            step++;
+        };
+    },
+
+    // Level 6: KNN Canvas
+    'canvas-knn': (lvl, root) => {
+        root.innerHTML = `<canvas id="knn-canvas" width="300" height="300"></canvas>
+        <div><button class="btn" onclick="resetKNN()">重置畫布</button></div>`;
+        
+        setTimeout(() => {
+            const canvas = document.getElementById('knn-canvas');
+            const ctx = canvas.getContext('2d');
+            const points = [];
+            // Init random points
+            for(let i=0; i<15; i++) points.push({x: Math.random()*300, y: Math.random()*300, type:'A', color:'red'});
+            for(let i=0; i<15; i++) points.push({x: Math.random()*300, y: Math.random()*300, type:'B', color:'blue'});
+
+            const draw = () => {
+                ctx.clearRect(0,0,300,300);
+                points.forEach(p => {
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI*2); ctx.fill();
+                });
+            };
+            draw();
+
+            canvas.onclick = (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                
+                // Find 3 nearest
+                const dists = points.map(p => ({...p, d: Math.sqrt((p.x-x)**2 + (p.y-y)**2)}));
+                dists.sort((a,b) => a.d - b.d);
+                const k3 = dists.slice(0, 3);
+                
+                // Draw new point and lines
+                draw();
+                ctx.fillStyle = 'green';
+                ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI*2); ctx.fill();
+                
+                let aCount = 0;
+                k3.forEach(p => {
+                    ctx.strokeStyle = '#aaa';
+                    ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(p.x, p.y); ctx.stroke();
+                    if(p.type === 'A') aCount++;
+                });
+
+                const result = aCount >= 2 ? '紅隊 (A)' : '藍隊 (B)';
+                
+                // Add to set after brief delay
+                setTimeout(() => {
+                    points.push({x, y, type: aCount>=2?'A':'B', color: aCount>=2?'red':'blue'});
+                    draw();
+                    alert(`最近的 3 個鄰居有 ${aCount} 個紅隊。這點被歸類為：${result}`);
+                    app.levelComplete(100);
+                }, 500);
+            };
+            
+            window.resetKNN = () => { points.length=30; draw(); };
+        }, 100);
+    },
+
+    // Level 7: K-means Canvas
+    'canvas-kmeans': (lvl, root) => {
+        root.innerHTML = `<canvas id="km-canvas" width="300" height="300"></canvas>
+        <div><button class="btn" onclick="stepKmeans()">下一回合</button></div>`;
+        
+        let houses = [];
+        let centroids = [];
+        
+        setTimeout(() => {
+            const canvas = document.getElementById('km-canvas');
+            const ctx = canvas.getContext('2d');
+            
+            // Init houses
+            for(let i=0; i<50; i++) houses.push({x: Math.random()*280+10, y: Math.random()*280+10, group: -1});
+            
+            // Init 2 centroids
+            centroids = [
+                {x: 50, y: 50, color: 'red'}, 
+                {x: 250, y: 250, color: 'blue'}
+            ];
+
+            const draw = () => {
+                ctx.clearRect(0,0,300,300);
+                // Draw houses
+                houses.forEach(h => {
+                    ctx.fillStyle = h.group === 0 ? 'pink' : (h.group === 1 ? 'lightblue' : '#ccc');
+                    ctx.beginPath(); ctx.arc(h.x, h.y, 3, 0, Math.PI*2); ctx.fill();
+                });
+                // Draw centroids
+                centroids.forEach(c => {
+                    ctx.fillStyle = c.color;
+                    ctx.beginPath(); ctx.rect(c.x-8, c.y-8, 16, 16); ctx.fill();
+                    ctx.strokeRect(c.x-8, c.y-8, 16, 16);
+                });
+            };
+            draw();
+
+            window.stepKmeans = () => {
+                let changed = false;
+                // 1. Assign group
+                houses.forEach(h => {
+                    const d0 = Math.sqrt((h.x - centroids[0].x)**2 + (h.y - centroids[0].y)**2);
+                    const d1 = Math.sqrt((h.x - centroids[1].x)**2 + (h.y - centroids[1].y)**2);
+                    const newG = d0 < d1 ? 0 : 1;
+                    if(h.group !== newG) changed = true;
+                    h.group = newG;
+                });
+
+                // 2. Move centroids
+                [0, 1].forEach(gIdx => {
+                    const groupHouses = houses.filter(h => h.group === gIdx);
+                    if(groupHouses.length > 0) {
+                        const avgX = groupHouses.reduce((sum, h) => sum + h.x, 0) / groupHouses.length;
+                        const avgY = groupHouses.reduce((sum, h) => sum + h.y, 0) / groupHouses.length;
+                        centroids[gIdx].x = avgX;
+                        centroids[gIdx].y = avgY;
+                    }
+                });
+
+                draw();
+                if(!changed) {
+                    alert("分群穩定了！披薩店位置已最佳化。");
+                    app.levelComplete(100);
+                }
+            };
+        }, 100);
+    },
+
+    // Level 8: Data Sim
+    'data-sim': (lvl, root) => {
+        let html = `<div>請選擇一組資料進行分析：</div><div style="display:flex; gap:5px; margin-bottom:10px;">`;
+        lvl.datasets.forEach((d, i) => {
+            html += `<button class="btn secondary" onclick="showData(${i})">${d.name}</button>`;
+        });
+        html += `</div><div id="chart-area" style="min-height:150px; border:1px solid #eee; padding:10px;"></div>`;
+        root.innerHTML = html;
+
+        window.showData = (idx) => {
+            const data = lvl.datasets[idx];
+            const maxVal = Math.max(...data.data);
+            
+            // Simple Bar Chart using HTML
+            let bars = `<div style="display:flex; align-items:flex-end; height:150px; gap:5px;">`;
+            data.data.forEach(val => {
+                const h = (val / maxVal) * 100;
+                bars += `<div style="flex:1; background:var(--primary); height:${h}%; position:relative;" title="${val}">
+                    <span style="position:absolute; top:-20px; font-size:10px; width:100%; text-align:center;">${val}</span>
+                </div>`;
+            });
+            bars += `</div><p style="margin-top:10px; color:#555;">提示：${data.hint}</p>`;
+            
+            document.getElementById('chart-area').innerHTML = `<h4>${data.name}</h4>` + bars;
+            app.levelComplete(100);
+        };
+    }
+};
+
+// Helper for generic quiz (L3, L9)
+function renderQuiz(lvl, root) {
+    let qIdx = 0;
+    let score = 0;
+    const items = lvl.questions || lvl.scenarios; // Compatible with both formats
+    
+    const showQ = () => {
+        if(qIdx >= items.length) {
+            app.levelComplete(Math.round((score/items.length)*100));
+            root.innerHTML = `<div style="text-align:center;"><h3>測驗結束！</h3></div>`;
+            return;
+        }
+        const q = items[qIdx];
+        let html = `<div style="font-size:1.1rem; margin-bottom:15px; font-weight:bold;">${q.q}</div>`;
+        
+        // Handle Options (L3 has explicit options, L9 has yes/no/ok logic)
+        const opts = q.opt ? q.opt : ["OK", "不OK"]; 
+        // Logic mapping for ethics: 'yes' -> OK, 'no' -> 不OK
+        
+        html += `<div style="display:flex; gap:10px; justify-content:center;">`;
+        opts.forEach(o => {
+            html += `<button class="btn secondary" onclick="ansQ('${o}')">${o}</button>`;
+        });
+        html += `</div>`;
+        root.innerHTML = html;
+    };
+
+    window.ansQ = (val) => {
+        const q = items[qIdx];
+        let correct = false;
+        
+        if (lvl.type === 'ethics') {
+            // Mapping for ethics
+            const map = { "OK": "yes", "不OK": "no" };
+            correct = map[val] === q.a;
+        } else {
+            correct = val === q.ans;
+        }
+
+        if(correct) {
+            score++;
+            alert(`⭕ 答對了！\n${q.reason}`);
+        } else {
+            alert(`❌ 答錯囉...\n${q.reason}`);
+        }
+        qIdx++;
+        showQ();
+    };
+    
+    showQ();
+}
+
+// 啟動 App
+window.onload = app.init;
+
+</script>
+</body>
+</html>
